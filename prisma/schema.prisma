@@ -12,6 +12,7 @@ model Ledger {
   name            String
   passwordHash    String?
   defaultCurrency String       @default("CNY")
+  depositAmount   Decimal?     @db.Decimal(19, 4)
   createdAt       DateTime     @default(now())
 
   entries         Entry[]

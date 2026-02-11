@@ -22,6 +22,7 @@ interface Ledger {
   name: string;
   hasPassword: boolean;
   defaultCurrency: string;
+  depositAmount: string | null;
 }
 
 export default function LedgerDetailPage() {
@@ -34,6 +35,8 @@ export default function LedgerDetailPage() {
   const [loading, setLoading] = useState(true);
   const [settleConfirm, setSettleConfirm] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [isEditingDeposit, setIsEditingDeposit] = useState(false);
+  const [editDepositValue, setEditDepositValue] = useState("");
 
   const getHeaders = useCallback((): Record<string, string> => {
     const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -92,6 +95,27 @@ export default function LedgerDetailPage() {
     }
   }
 
+  async function handleSaveDeposit() {
+    const value = editDepositValue.trim();
+    const depositAmount = value === "" ? null : parseFloat(value);
+    if (depositAmount !== null && (isNaN(depositAmount) || depositAmount < 0)) {
+      alert("请输入有效的非负金额");
+      return;
+    }
+    const res = await fetch(`/api/ledgers/${id}`, {
+      method: "PUT",
+      headers: getHeaders(),
+      body: JSON.stringify({ depositAmount }),
+    });
+    if (res.ok) {
+      setIsEditingDeposit(false);
+      loadData();
+    } else {
+      const data = await res.json();
+      alert(data.error || "保存失败");
+    }
+  }
+
   async function handleDelete(entryId: string) {
     setDeleteTarget(null);
     const res = await fetch(`/api/ledgers/${id}/entries/${entryId}`, {
@@ -122,6 +146,10 @@ export default function LedgerDetailPage() {
     perPerson[e.currency] = (perPerson[e.currency] || 0) + amt / e.participantCount;
   }
 
+  const depositAmount = ledger?.depositAmount ? Number(ledger.depositAmount) : null;
+  const totalAllExpenses = entries.reduce((sum, e) => sum + Number(e.amount), 0);
+  const depositBalance = depositAmount !== null ? depositAmount - totalAllExpenses : null;
+
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
@@ -140,23 +168,94 @@ export default function LedgerDetailPage() {
       </div>
 
       {/* 汇总 */}
-      {Object.keys(totals).length > 0 && (
+      {(Object.keys(totals).length > 0 || depositAmount !== null) && (
         <div className="bg-white rounded-lg p-4 shadow-sm border border-gray-200 mb-4">
-          <h2 className="text-sm font-medium text-gray-500 mb-2">未结算汇总</h2>
-          <div className="space-y-1">
-            {Object.entries(totals).map(([currency, total]) => (
-              <div key={currency} className="flex justify-between items-start">
+          <div className="flex gap-4">
+            {/* 左侧：未结算汇总 */}
+            <div className="flex-1">
+              <h2 className="text-sm font-medium text-gray-500 mb-2">未结算汇总</h2>
+              {Object.keys(totals).length > 0 ? (
+                <div className="space-y-1">
+                  {Object.entries(totals).map(([currency, total]) => (
+                    <div key={currency}>
+                      <span className="font-bold text-lg">
+                        {getCurrencySymbol(currency)} {formatAmount(total)}
+                      </span>
+                      <p className="text-sm text-gray-500">
+                        人均 {getCurrencySymbol(currency)} {formatAmount(perPerson[currency])}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-gray-400">暂无支出</p>
+              )}
+            </div>
+
+            {/* 右侧：入账余额 */}
+            <div className="flex-1 border-l border-gray-200 pl-4">
+              <h2 className="text-sm font-medium text-gray-500 mb-2">入账余额</h2>
+              {isEditingDeposit ? (
+                <div className="space-y-2">
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={editDepositValue}
+                    onChange={(e) => setEditDepositValue(e.target.value)}
+                    className="w-full border border-gray-300 rounded px-2 py-1 text-sm"
+                    placeholder="输入入账金额"
+                    autoFocus
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={handleSaveDeposit}
+                      className="text-sm text-blue-600 font-medium"
+                    >
+                      保存
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingDeposit(false)}
+                      className="text-sm text-gray-500"
+                    >
+                      取消
+                    </button>
+                  </div>
+                </div>
+              ) : depositAmount !== null ? (
                 <div>
-                  <span className="font-bold text-lg">
-                    {getCurrencySymbol(currency)} {formatAmount(total)}
+                  <span className={`font-bold text-lg ${depositBalance! < 0 ? "text-red-600" : ""}`}>
+                    {getCurrencySymbol(ledger!.defaultCurrency)} {formatAmount(depositBalance!)}
                   </span>
                   <p className="text-sm text-gray-500">
-                    人均 {getCurrencySymbol(currency)} {formatAmount(perPerson[currency])}
+                    入账 {getCurrencySymbol(ledger!.defaultCurrency)} {formatAmount(depositAmount)}
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditDepositValue(depositAmount.toString());
+                      setIsEditingDeposit(true);
+                    }}
+                    className="text-sm text-blue-600 mt-1"
+                  >
+                    编辑
+                  </button>
                 </div>
-                <span className="text-gray-500 text-sm">{currency}</span>
-              </div>
-            ))}
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditDepositValue("");
+                    setIsEditingDeposit(true);
+                  }}
+                  className="text-sm text-blue-600"
+                >
+                  设置入账金额
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}

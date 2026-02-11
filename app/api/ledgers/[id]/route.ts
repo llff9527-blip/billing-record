@@ -20,6 +20,7 @@ export async function GET(
       name: true,
       passwordHash: true,
       defaultCurrency: true,
+      depositAmount: true,
       createdAt: true,
     },
   });
@@ -33,6 +34,7 @@ export async function GET(
     name: ledger.name,
     hasPassword: !!ledger.passwordHash,
     defaultCurrency: ledger.defaultCurrency,
+    depositAmount: ledger.depositAmount?.toString() ?? null,
     createdAt: ledger.createdAt,
   });
 }
@@ -49,9 +51,9 @@ export async function PUT(
   }
 
   const body = await request.json();
-  const { name, password, defaultCurrency, removePassword } = body;
+  const { name, password, defaultCurrency, removePassword, depositAmount } = body;
 
-  const data: { name?: string; defaultCurrency?: string; passwordHash?: string | null } = {};
+  const data: { name?: string; defaultCurrency?: string; passwordHash?: string | null; depositAmount?: number | string | null } = {};
 
   if (name && typeof name === "string" && name.trim()) {
     data.name = name.trim();
@@ -67,6 +69,18 @@ export async function PUT(
     data.passwordHash = await hashPassword(password);
   }
 
+  if (depositAmount !== undefined) {
+    if (depositAmount === null || depositAmount === "") {
+      data.depositAmount = null;
+    } else {
+      const parsed = Number(depositAmount);
+      if (isNaN(parsed) || parsed < 0) {
+        return NextResponse.json({ error: "入账金额必须为非负数" }, { status: 400 });
+      }
+      data.depositAmount = depositAmount;
+    }
+  }
+
   const ledger = await prisma.ledger.update({
     where: { id },
     data,
@@ -77,6 +91,7 @@ export async function PUT(
     name: ledger.name,
     hasPassword: !!ledger.passwordHash,
     defaultCurrency: ledger.defaultCurrency,
+    depositAmount: ledger.depositAmount?.toString() ?? null,
     createdAt: ledger.createdAt,
   });
 }

@@ -4,13 +4,13 @@ import { hashPassword } from "@/app/lib/auth";
 
 export async function POST(request: Request) {
   const body = await request.json();
-  const { name, password, defaultCurrency } = body;
+  const { name, password, defaultCurrency, depositAmount } = body;
 
   if (!name || typeof name !== "string" || !name.trim()) {
     return NextResponse.json({ error: "账本名称不能为空" }, { status: 400 });
   }
 
-  const data: { name: string; defaultCurrency?: string; passwordHash?: string } = {
+  const data: { name: string; defaultCurrency?: string; passwordHash?: string; depositAmount?: number | string } = {
     name: name.trim(),
   };
 
@@ -20,6 +20,14 @@ export async function POST(request: Request) {
 
   if (password && typeof password === "string" && password.length > 0) {
     data.passwordHash = await hashPassword(password);
+  }
+
+  if (depositAmount !== undefined && depositAmount !== null) {
+    const parsed = Number(depositAmount);
+    if (isNaN(parsed) || parsed < 0) {
+      return NextResponse.json({ error: "入账金额必须为非负数" }, { status: 400 });
+    }
+    data.depositAmount = depositAmount;
   }
 
   const ledger = await prisma.ledger.create({ data });

@@ -9,6 +9,7 @@ export default function NewLedgerPage() {
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [defaultCurrency, setDefaultCurrency] = useState("CNY");
+  const [depositAmount, setDepositAmount] = useState("");
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -22,6 +23,7 @@ export default function NewLedgerPage() {
         name,
         password: password || undefined,
         defaultCurrency,
+        depositAmount: depositAmount ? parseFloat(depositAmount) : undefined,
       }),
     });
 
@@ -81,6 +83,21 @@ export default function NewLedgerPage() {
               </option>
             ))}
           </select>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            入账金额（可选）
+          </label>
+          <input
+            type="number"
+            step="0.01"
+            min="0"
+            value={depositAmount}
+            onChange={(e) => setDepositAmount(e.target.value)}
+            className="w-full border border-gray-300 rounded-lg px-3 py-2 min-h-[44px] text-base"
+            placeholder="可选，输入入账总额"
+          />
         </div>
 
         <div className="flex gap-3 pt-2">
